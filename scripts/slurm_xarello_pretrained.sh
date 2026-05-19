@@ -3,13 +3,15 @@
 # 4 tasks x 3 defenses (none, DEFENSE_1, DEFENSE_2) = 12 jobs
 #
 # Prerequisites: Upload pretrained XARELLO weights to
-#   ~/data/xarello/models/wide/<TASK>-BiLSTM-2/xarello-qmodel.pth
+#   ~/data/xarello/models/wide/<TASK>-<VICTIM>-2/xarello-qmodel.pth
 #
 # Submit with: cd ~/xarello && sbatch scripts/slurm_xarello_pretrained.sh
+#   For BERT:  sbatch --export=ALL,XARELLO_VICTIM=BERT scripts/slurm_xarello_pretrained.sh
 
 #SBATCH -J xar_pre
 #SBATCH -p high
 #SBATCH --gres=gpu:1
+#SBATCH --constraint=cuda
 #SBATCH --mem=32G
 #SBATCH -c 4
 #SBATCH --array=0-11
@@ -17,7 +19,7 @@
 #SBATCH -e logs/xar_pre_%A_%a.err
 
 TASKS=(PR2 FC HN RD)
-VICTIM="BiLSTM"
+VICTIM="${XARELLO_VICTIM:-BiLSTM}"
 
 # ====================================================================
 # Configure the two best static defenses here (from HPC results)
@@ -39,11 +41,13 @@ DEFENSE=${DEF_ENTRY%%:*}
 PARAM=${DEF_ENTRY##*:}
 
 DATA_PATH="$HOME/BODEGA/data/$TASK"
-MODEL_PATH="$HOME/BODEGA/data/$TASK/${VICTIM}-512.pth"
+case "$VICTIM" in
+    GEMMA) MODEL_PATH="$HOME/BODEGA/data/$TASK/GEMMA-512" ;;
+    *)     MODEL_PATH="$HOME/BODEGA/data/$TASK/${VICTIM}-512.pth" ;;
+esac
 OUT_DIR="results/xarello_vs_static"
 
-module load Miniconda3
-eval "$(conda shell.bash hook)"
+source /soft/easybuild/x86_64/software/Miniconda3/22.11.1-1/etc/profile.d/conda.sh
 conda activate bodega
 export PYTHONPATH="$HOME/BODEGA:$PYTHONPATH"
 export BODEGA_PATH="$HOME/BODEGA"
