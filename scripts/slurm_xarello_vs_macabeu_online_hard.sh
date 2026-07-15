@@ -11,7 +11,7 @@
 #SBATCH -p high
 #SBATCH --gres=gpu:1
 #SBATCH --constraint=cuda
-#SBATCH --mem=48G
+#SBATCH --mem=16G
 #SBATCH -c 4
 #SBATCH --array=0-7
 #SBATCH -o logs/xar_mac_hard_%A_%a.out
