@@ -67,6 +67,14 @@ parser.add_argument('--semantic_scorer', type=str, default='BERTscore',
                     help='Semantic scorer: BERTscore or BLEURT')
 parser.add_argument('--defense_policy', type=str, default=None,
                     help='Path to MACABEU defense policy (for --defense macabeu)')
+parser.add_argument('--label_source', type=str, default='oracle',
+                    choices=['oracle', 'mv7'],
+                    help='Label source for online reward: oracle (gold, unrealistic) '
+                         'or mv7 (MajorityVote-7 pseudo-label, deployment-realistic).')
+parser.add_argument('--reward_mode', type=str, default='hard',
+                    choices=['hard', 'soft'],
+                    help='Reward magnitude: hard=±1, soft=±p (winning vote fraction). '
+                         'Only relevant when --label_source=mv7.')
 
 # Check if using legacy positional args or new named args
 if len(sys.argv) >= 7 and not sys.argv[1].startswith('--'):
@@ -90,12 +98,16 @@ if len(sys.argv) >= 7 and not sys.argv[1].startswith('--'):
         qmodel_path = args.qmodel_path
         semantic_scorer = args.semantic_scorer
         defense_policy = args.defense_policy
+        label_source = args.label_source
+        reward_mode = args.reward_mode
     else:
         defense_seed = 42
         verbose = False
         qmodel_path = None
         semantic_scorer = 'BERTscore'
         defense_policy = None
+        label_source = 'oracle'
+        reward_mode = 'hard'
 else:
     # Named argument parsing
     args = parser.parse_args()
@@ -120,6 +132,8 @@ else:
     qmodel_path = args.qmodel_path
     semantic_scorer = args.semantic_scorer
     defense_policy = args.defense_policy
+    label_source = args.label_source
+    reward_mode = args.reward_mode
 
 # Build output filename including defense info
 defense_suffix = ''
@@ -204,10 +218,12 @@ if defense_type == 'macabeu':
 elif defense_type == 'macabeu_online':
     from defenses.macabeu_defense import OnlineRLDefenseSelector
     pretrained = defense_policy  # optional warm-start path
-    print(f"Applying ONLINE MACABEU defense (warm_start={pretrained or 'none'})...")
+    print(f"Applying ONLINE MACABEU defense (warm_start={pretrained or 'none'}, "
+          f"label_source={label_source}, reward_mode={reward_mode})...")
     online_victim = OnlineRLDefenseSelector(
         base_victim, seed=defense_seed,
-        pretrained_path=pretrained, verbose=verbose)
+        pretrained_path=pretrained, verbose=verbose,
+        label_source=label_source, reward_mode=reward_mode)
     defended_victim = online_victim
     victim = online_victim
 elif defense_type != 'none':
