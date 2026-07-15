@@ -34,7 +34,8 @@ esac
 MACABEU_POLICY="$HOME/macabeu/models/${TASK}_${VICTIM}.pth"
 OUT_DIR="results/xarello_vs_macabeu_online_true_soft/${VICTIM}"
 
-source /soft/easybuild/x86_64/software/Miniconda3/22.11.1-1/etc/profile.d/conda.sh
+module load Anaconda3/2023.09-0
+eval "$(conda shell.bash hook)"
 conda activate bodega
 export PYTHONPATH="$HOME/BODEGA:$PYTHONPATH"
 export BODEGA_PATH="$HOME/BODEGA"
