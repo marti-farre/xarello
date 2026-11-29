@@ -71,6 +71,12 @@ parser.add_argument('--label_source', type=str, default='oracle',
                     choices=['oracle', 'mv7'],
                     help='Label source for online reward: oracle (gold, unrealistic) '
                          'or mv7 (MajorityVote-7 pseudo-label, deployment-realistic).')
+parser.add_argument('--max_eps', type=float, default=1.0,
+                    help='Online MACABEU exploration (ACL 2027: 0 = no exploration)')
+parser.add_argument('--min_eps', type=float, default=0.05)
+parser.add_argument('--online_hook', type=str, default='legacy', choices=['legacy', 'v2'],
+                    help="legacy: a failed attack is reported to the online defender as the GOLD label; "
+                         "v2: the defender observes its own decision on the text it finally received.")
 parser.add_argument('--reward_mode', type=str, default='hard',
                     choices=['hard', 'soft'],
                     help='Reward magnitude: hard=±1, soft=±p (winning vote fraction). '
@@ -100,7 +106,9 @@ if len(sys.argv) >= 7 and not sys.argv[1].startswith('--'):
         defense_policy = args.defense_policy
         label_source = args.label_source
         reward_mode = args.reward_mode
+        max_eps, min_eps, online_hook = args.max_eps, args.min_eps, args.online_hook
     else:
+        max_eps, min_eps, online_hook = 1.0, 0.05, 'legacy'
         defense_seed = 42
         verbose = False
         qmodel_path = None
@@ -134,6 +142,7 @@ else:
     defense_policy = args.defense_policy
     label_source = args.label_source
     reward_mode = args.reward_mode
+    max_eps, min_eps, online_hook = args.max_eps, args.min_eps, args.online_hook
 
 # Build output filename including defense info
 defense_suffix = ''
@@ -223,7 +232,8 @@ elif defense_type == 'macabeu_online':
     online_victim = OnlineRLDefenseSelector(
         base_victim, seed=defense_seed,
         pretrained_path=pretrained, verbose=verbose,
-        label_source=label_source, reward_mode=reward_mode)
+        label_source=label_source, reward_mode=reward_mode,
+        max_eps=max_eps, min_eps=min_eps)
     defended_victim = online_victim
     victim = online_victim
 elif defense_type != 'none':
@@ -302,12 +312,16 @@ class OnlineLearningHook(OpenAttack.AttackMetric):
 
     def after_attack(self, input, adversarial_sample):
         true_label = input['y']
-        if adversarial_sample is not None:
+        if online_hook == 'v2':
+            # The defender only sees its own decision on the text it finally received.
+            text = adversarial_sample if adversarial_sample is not None else input['x']
+            final_pred = int(self.online.get_pred([text])[0])
+        elif adversarial_sample is not None:
             # Re-query on the final adversarial text so the last
             # (features, action) corresponds to what actually got attacked.
             final_pred = int(self.online.get_pred([adversarial_sample])[0])
         else:
-            final_pred = true_label  # defense held
+            final_pred = true_label  # defense held (legacy: leaks the gold label)
         self.online.observe_result(true_label, final_pred)
         return None
 
