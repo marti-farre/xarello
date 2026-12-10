@@ -22,7 +22,22 @@ from victims.caching import VictimCache
 
 from env.EnvAE import EnvAE
 from evaluation.qattacker import QAttacker
-from defenses.preprocessing import get_defense
+from defenses.preprocessing import get_defense as _xarello_get_defense
+
+
+def get_defense(name, victim, param=0.0, seed=42, verbose=False):
+    """XARELLO's copy of the defences lacks some of BODEGA's (unicode, discretize, char_noise).
+    For those, use BODEGA's implementation (the shared ones are code-identical)."""
+    try:
+        return _xarello_get_defense(name, victim, param=param, seed=seed, verbose=verbose)
+    except ValueError:
+        import importlib.util, os
+        path = os.path.join(os.environ.get("BODEGA_PATH", os.path.expanduser("~/BODEGA")),
+                            "defenses", "preprocessing.py")
+        spec = importlib.util.spec_from_file_location("bodega_preprocessing", path)
+        mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        print(f"[xarello] defence {name!r} taken from BODEGA ({path})")
+        return mod.get_defense(name, victim, param=param, seed=seed, verbose=verbose)
 
 # Attempt at determinism
 random.seed(10)
